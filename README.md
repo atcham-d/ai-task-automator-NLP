@@ -1,65 +1,99 @@
-# FlowAI — Visual Workflow Automation
+# FlowAI
 
-FlowAI is a powerful visual workflow automation platform that allows you to build, manage, and execute complex automated sequences using natural language or a drag-and-drop editor.
+FlowAI builds automations from a plain-English description or a visual node editor, then runs them on a schedule, on a Trello webhook, or on demand. Each run is logged.
 
-## Features
+## What works today
 
-- **Natural Language Parsing**: Describe your workflow in plain English (e.g., "When a Trello card moves to Done, send a Slack message and log it to HTTP").
-- **Visual Flow Editor**: Fine-tune automated sequences with a high-fidelity visual canvas powered by React Flow and Lucide icons.
-- **Service Integrations**: Connect Trello, Slack, Gmail, and custom HTTP endpoints.
-- **Execution Monitoring**: Real-time logs and performance tracking for every automated step.
-- **Secure Authentication**: Built-in Google OAuth and email/password support via Supabase.
+- **Rule-based NLP parser.** Turns a sentence such as "When a Trello card moves to Done, send a Slack message" into a workflow. It is deterministic, makes no LLM calls, and needs no external API. Its language coverage is narrower than LLM-based builders; `docs/NLP_SYNTAX.md` lists what it understands.
+- **Visual editor.** Built on React Flow. Saved workflows load back onto the canvas.
+- **Triggers:** cron schedule, Trello webhook (HMAC-SHA1 signature check), and manual run.
+- **Actions:** HTTP requests, Slack and Discord webhooks.
+- **Logs:** each run records its steps, duration and status.
+- **Auth:** Supabase email and Google sign-in. Integration secrets are encrypted at rest with Fernet.
 
-## Tech Stack
+Not yet implemented: email/SMTP and Trello actions (they fail with "not yet implemented"), and workflow conditions are stored but not evaluated. See `TODO.md`.
 
-- **Frontend**: React (Vite), Tailwind CSS (Stitch UI), Lucide Icons, React Flow.
-- **Backend**: FastAPI (Python), Gunicorn/Uvicorn, Pytest.
-- **Database/Auth**: Supabase.
-- **Deployment**: Vercel (Frontend), Render (Backend).
+## Stack
 
-## Setup & Installation
+- Frontend: React, TypeScript, Vite, Tailwind CSS, React Flow.
+- Backend: FastAPI, Pydantic, APScheduler, httpx.
+- Data and auth: Supabase (Postgres, row-level security). The schema is in `supabase/schema.sql`.
 
-### Backend Setup
-1. `cd backend`
-2. `pip install -r requirements.txt`
-3. Create a `.env` file based on the environment variables section below.
-4. Run locally: `uvicorn app.main:app --reload`
+## Running locally
 
-### Frontend Setup
-1. `cd frontend`
-2. `npm install`
-3. Create a `.env` file with `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-4. Run locally: `npm run dev`
+### Prerequisites
+- Python 3.11 or newer
+- Node.js 20 or newer
+- A Supabase project
 
-## Production Deployment
+### Backend
+```bash
+cd backend
+python -m venv venv && source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # then fill in real values
+uvicorn app.main:app --reload --port 8000
+```
 
-### Backend (Render)
-- **Runtime**: Python 3.11+
-- **Build Command**: `pip install -r requirements.txt`
-- **Start Command**: `gunicorn -k uvicorn.workers.UvicornWorker -c gunicorn_conf.py app.main:app`
-- **Port**: 8000 (standardized)
+### Frontend
+```bash
+cd frontend
+npm ci
+# create frontend/.env with the VITE_ variables below
+npm run dev            # http://localhost:5173
+```
 
-### Frontend (Vercel)
-- **Framework Preset**: Vite
-- **Build Command**: `npm run build`
-- **Output Directory**: `dist`
-- **Rewrites**: Configured in `vercel.json` for SPA support.
+### Backend environment variables
 
-### Environment Variables
+| Variable | Required | Purpose |
+|---|---|---|
+| `SUPABASE_URL` | yes | Your Supabase project URL |
+| `SUPABASE_KEY` | yes | Supabase key used by the backend |
+| `SUPABASE_JWT_SECRET` | yes | Verifies Supabase user tokens |
+| `SECRET_KEY` | yes | Signs application tokens |
+| `ENCRYPTION_KEY` | yes | Fernet key for integration secrets. Generate one (see `.env.example`); changing it makes stored secrets unreadable |
+| `TRELLO_WEBHOOK_SECRET` | yes | Verifies Trello webhook signatures |
+| `TRELLO_WEBHOOK_CALLBACK_URL` | no | Public URL Trello calls. Must match the webhook registration |
+| `ALLOWED_ORIGINS` | no | Comma-separated CORS origins |
+| `ALLOWED_ORIGIN_REGEX` | no | Extra CORS origin pattern (defaults to `*.vercel.app`) |
+| `ENABLE_AUTH_BYPASS` | no | Development only. Skips auth checks. Never enable in production |
 
-| Variable | Description |
-|----------|-------------|
-| `SUPABASE_URL` | Your Supabase project URL |
-| `SUPABASE_ANON_KEY` | Supabase anonymous key |
-| `DATABASE_URL` | Supabase Postgres connection string |
-| `TRELLO_API_KEY` | Trello Power-Up API Key |
-| `TRELLO_TOKEN` | Trello OAuth Token |
-| `ALLOWED_ORIGINS` | Comma-separated list of allowed CORS origins (e.g., `https://flow-ai.vercel.app`) |
-| `NODE_ENV` | Set to `production` in live environments |
+The backend refuses to start if a required variable is missing. Nothing is read from source code.
+
+### Frontend environment variables
+
+| Variable | Purpose |
+|---|---|
+| `VITE_SUPABASE_URL` | Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | Supabase anonymous (public) key |
+| `VITE_API_URL` | Backend URL, e.g. `http://127.0.0.1:8000` |
+| `VITE_DEV_BYPASS` | Development only. `true` enables a fake login |
+
+## Tests and checks
+
+```bash
+cd backend && python -m pytest -q       # backend tests
+cd frontend && npm run lint && npm run build
+```
+
+CI (`.github/workflows/ci.yml`) runs the same commands on every pull request.
+
+## Deployment
+
+- **Backend (Render):** install with `pip install -r requirements.txt`, start with
+  `gunicorn app.main:app --workers 1 --worker-class uvicorn.workers.UvicornWorker --bind 0.0.0.0:$PORT`.
+  Keep one worker: the scheduler runs in-process, so each extra worker would run every scheduled workflow again.
+- **Frontend (Vercel):** root directory `frontend`, framework preset Vite, build `npm run build`, output `dist`. `frontend/vercel.json` rewrites routes to the single-page app.
 
 ## Documentation
-- [NLP Syntax Reference](docs/NLP_SYNTAX.md)
-- [API Documentation](/api/docs) (once backend is running)
 
-## License
-MIT
+- [NLP syntax](docs/NLP_SYNTAX.md)
+- API docs are served at `/docs` on a running backend.
+
+## Security
+
+Secrets are never read from source code, and `.env` files are git-ignored. If you find a committed secret, rotate it first. See `TODO.md` for the rotation list.
+
+## Licence
+
+No licence file has been added yet. Until one is, the code is not licensed for reuse.
