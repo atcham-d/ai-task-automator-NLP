@@ -23,7 +23,7 @@ Not yet implemented: email/SMTP and Trello actions (they fail with "not yet impl
 
 ### Prerequisites
 - Python 3.11 or newer
-- Node.js 20 or newer
+- Node.js 20.19 or newer, or 22.12 or newer (required by Vite 7)
 - A Supabase project
 
 ### Backend
@@ -34,6 +34,8 @@ pip install -r requirements.txt
 cp .env.example .env   # then fill in real values
 uvicorn app.main:app --reload --port 8000
 ```
+
+To run the backend tests, also install pytest: `pip install pytest`.
 
 ### Frontend
 ```bash
@@ -72,8 +74,8 @@ The backend refuses to start if a required variable is missing. Nothing is read 
 ## Tests and checks
 
 ```bash
-cd backend && python -m pytest -q       # backend tests
-cd frontend && npm run lint && npm run build
+cd backend && python -m pytest -q       # backend tests (pytest.ini limits collection to backend/tests)
+cd ../frontend && npm run lint && npm run build
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same commands on every pull request.

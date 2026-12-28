@@ -23,7 +23,8 @@ class Settings(BaseSettings):
         """Ensure the Trello secret is not empty or a placeholder."""
         if not v or not v.strip():
             raise ValueError("TRELLO_WEBHOOK_SECRET must not be empty or whitespace only")
-        if v == "your_trello_webhook_secret":
+        # Compare with separators normalised so "your-…" and "your_…" are both caught
+        if v.strip().lower().replace("-", "_") == "your_trello_webhook_secret":
             raise ValueError("TRELLO_WEBHOOK_SECRET is still set to the default placeholder value")
         return v
 

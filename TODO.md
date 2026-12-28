@@ -17,4 +17,5 @@ These values were committed in `backend/.env` in past commits of this public rep
 
 - `SUPABASE_KEY` and `SUPABASE_JWT_SECRET`: rotate in the Supabase dashboard. Rotating the JWT secret signs out every user.
 - `SECRET_KEY`: generate a new value. This invalidates existing tokens.
-- `ENCRYPTION_KEY`: rotating it makes existing encrypted integration secrets unreadable. Do not rotate until re-encryption (above) exists.
+- `ENCRYPTION_KEY`: treat as exposed now. Anyone with the git history and read access to the database can decrypt stored integration secrets. Rotating it makes those secrets unreadable, so users must re-enter their integrations afterwards. This is a decision for the owner: rotate now and ask users to re-enter, or keep it until re-encryption is built and accept the risk meanwhile.
+- A bearer token that was hard-coded in `backend/test_insert.py` (removed in this branch). Rotate it, and identify which account it belonged to.
