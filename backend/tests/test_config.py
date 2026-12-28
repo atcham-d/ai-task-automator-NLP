@@ -23,6 +23,12 @@ def test_trello_webhook_secret_cannot_be_placeholder():
     assert "TRELLO_WEBHOOK_SECRET" in str(exc_info.value)
     assert "is still set to the default placeholder" in str(exc_info.value)
 
+def test_trello_webhook_secret_placeholder_with_hyphens_is_rejected():
+    """The hyphenated spelling shipped in .env.example must also be refused."""
+    with pytest.raises(ValidationError) as exc_info:
+        Settings(TRELLO_WEBHOOK_SECRET="your-trello-webhook-secret")
+    assert "is still set to the default placeholder" in str(exc_info.value)
+
 def test_trello_webhook_secret_valid():
     """Test that a valid TRELLO_WEBHOOK_SECRET is accepted."""
     settings = Settings(TRELLO_WEBHOOK_SECRET="a_real_secret_12345")
